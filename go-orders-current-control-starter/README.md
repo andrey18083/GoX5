@@ -45,6 +45,7 @@ go run ./cmd/api
 ```
 
 По умолчанию: `:8080`(переопределяется через `HTTP_ADDR`)
+
 Swagger после запуска: `http://localhost:8080/swagger/index.html`
 
 Пример создания заказа:
