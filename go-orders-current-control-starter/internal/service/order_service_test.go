@@ -3,6 +3,7 @@ package service_test
 import (
 	"context"
 	"errors"
+	"math"
 	"testing"
 	"time"
 
@@ -16,7 +17,7 @@ type stubOrderRepository struct {
 	createFn  func(ctx context.Context, value order.Order) (order.Order, error)
 	getByIDFn func(ctx context.Context, id int64) (order.Order, error)
 	listFn    func(ctx context.Context) ([]order.Order, error)
-	updateFn  func(ctx context.Context, value order.Order) (order.Order, error)
+	updateFn  func(ctx context.Context, value order.Order, expectedStatus order.Status) (order.Order, error)
 }
 
 func (r *stubOrderRepository) Create(ctx context.Context, value order.Order) (order.Order, error) {
@@ -41,9 +42,9 @@ func (r *stubOrderRepository) List(ctx context.Context) ([]order.Order, error) {
 	return []order.Order{}, nil
 }
 
-func (r *stubOrderRepository) Update(ctx context.Context, value order.Order) (order.Order, error) {
+func (r *stubOrderRepository) Update(ctx context.Context, value order.Order, expectedStatus order.Status) (order.Order, error) {
 	if r.updateFn != nil {
-		return r.updateFn(ctx, value)
+		return r.updateFn(ctx, value, expectedStatus)
 	}
 	return value, nil
 }
@@ -119,6 +120,25 @@ func TestOrderService_Create(t *testing.T) {
 			name: "negative price",
 			input: order.CreateOrderInput{
 				Items: []order.Item{{Name: "Keyboard", Quantity: 1, Price: -50}},
+			},
+			repo:    &stubOrderRepository{},
+			wantErr: order.ErrInvalidOrder,
+		},
+		{
+			name: "item multiplication overflow",
+			input: order.CreateOrderInput{
+				Items: []order.Item{{Name: "Keyboard", Quantity: 2, Price: math.MaxInt64}},
+			},
+			repo:    &stubOrderRepository{},
+			wantErr: order.ErrInvalidOrder,
+		},
+		{
+			name: "order sum overflow",
+			input: order.CreateOrderInput{
+				Items: []order.Item{
+					{Name: "Item 1", Quantity: 1, Price: math.MaxInt64},
+					{Name: "Item 2", Quantity: 1, Price: 1},
+				},
 			},
 			repo:    &stubOrderRepository{},
 			wantErr: order.ErrInvalidOrder,
@@ -366,6 +386,14 @@ func TestOrderService_UpdateStatus(t *testing.T) {
 			wantErr:  order.ErrOrderNotFound,
 		},
 		{
+			name:       "concurrent status conflict",
+			id:         1,
+			fromStatus: order.StatusNew,
+			toStatus:   order.StatusProcessing,
+			updateErr:  order.ErrInvalidStatusTransition,
+			wantErr:    order.ErrInvalidStatusTransition,
+		},
+		{
 			name:       "repository update error",
 			id:         1,
 			fromStatus: order.StatusNew,
@@ -390,7 +418,7 @@ func TestOrderService_UpdateStatus(t *testing.T) {
 						},
 					}, nil
 				},
-				updateFn: func(_ context.Context, value order.Order) (order.Order, error) {
+				updateFn: func(_ context.Context, value order.Order, _ order.Status) (order.Order, error) {
 					if tc.updateErr != nil {
 						return order.Order{}, tc.updateErr
 					}

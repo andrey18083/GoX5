@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -29,8 +30,8 @@ type Handler struct {
 func NewRouter(service OrderService, logger *slog.Logger) http.Handler {
 	h := &Handler{service: service, logger: logger}
 	router := chi.NewRouter()
-	router.Use(recoveryMiddleware(logger))
 	router.Use(requestLoggingMiddleware(logger))
+	router.Use(recoveryMiddleware(logger))
 
 	router.Get("/health", h.health)
 	router.Get("/swagger/*", httpSwagger.WrapHandler)
@@ -77,7 +78,7 @@ func (h *Handler) createOrder(w http.ResponseWriter, r *http.Request) {
 	defer r.Body.Close()
 
 	var input order.CreateOrderInput
-	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+	if err := decodeJSON(r, &input); err != nil {
 		writeJSON(w, http.StatusBadRequest, errorResponse{
 			Error: "invalid json body",
 			Code:  "INVALID_JSON",
@@ -155,7 +156,7 @@ func (h *Handler) updateOrderStatus(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var input order.UpdateStatusInput
-	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+	if err := decodeJSON(r, &input); err != nil {
 		writeJSON(w, http.StatusBadRequest, errorResponse{
 			Error: "invalid json body",
 			Code:  "INVALID_JSON",
@@ -194,6 +195,17 @@ func (h *Handler) getOrderHistory(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, history)
+}
+
+func decodeJSON(r *http.Request, dst any) error {
+	dec := json.NewDecoder(r.Body)
+	if err := dec.Decode(dst); err != nil {
+		return err
+	}
+	if err := dec.Decode(&struct{}{}); err != io.EOF {
+		return errors.New("unexpected trailing data in request body")
+	}
+	return nil
 }
 
 func parseOrderID(w http.ResponseWriter, r *http.Request) (int64, bool) {

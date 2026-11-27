@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"math"
 	"sort"
 	"strings"
 	"time"
@@ -38,12 +39,21 @@ func (s *OrderService) Create(ctx context.Context, input order.CreateOrderInput)
 			return order.Order{}, fmt.Errorf("%w: item price must be positive", order.ErrInvalidOrder)
 		}
 
+		qty := int64(item.Quantity)
+		if item.Price > math.MaxInt64/qty {
+			return order.Order{}, fmt.Errorf("%w: item total price overflow", order.ErrInvalidOrder)
+		}
+		lineTotal := item.Price * qty
+		if totalPrice > math.MaxInt64-lineTotal {
+			return order.Order{}, fmt.Errorf("%w: order total price overflow", order.ErrInvalidOrder)
+		}
+
 		items[i] = order.Item{
 			Name:     name,
 			Quantity: item.Quantity,
 			Price:    item.Price,
 		}
-		totalPrice += item.Price * int64(item.Quantity)
+		totalPrice += lineTotal
 	}
 
 	now := time.Now().UTC()
@@ -107,13 +117,14 @@ func (s *OrderService) UpdateStatus(ctx context.Context, id int64, status order.
 		return order.Order{}, fmt.Errorf("%w: %s -> %s", order.ErrInvalidStatusTransition, existing.Status, status)
 	}
 
+	expectedStatus := existing.Status
 	existing.Status = status
 	existing.History = append(existing.History, order.StatusChange{
 		Status:    status,
 		ChangedAt: time.Now().UTC(),
 	})
 
-	updated, err := s.repository.Update(ctx, existing)
+	updated, err := s.repository.Update(ctx, existing, expectedStatus)
 	if err != nil {
 		return order.Order{}, fmt.Errorf("update order %d: %w", id, err)
 	}

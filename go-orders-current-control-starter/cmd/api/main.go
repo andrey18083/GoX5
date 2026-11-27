@@ -13,7 +13,7 @@ import (
 
 // @title Order Service API
 // @version 1.0
-// @description Backend-сервис заказов с хранением данных в памяти.
+// @description Backend-сервис заказов
 // @BasePath /
 func main() {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
