@@ -377,7 +377,7 @@ var SwaggerInfo = &swag.Spec{
 	BasePath:         "/",
 	Schemes:          []string{},
 	Title:            "Order Service API",
-	Description:      "Backend-сервис заказов с хранением данных в памяти.",
+	Description:      "Backend-сервис заказов на PostgreSQL.",
 	InfoInstanceName: "swagger",
 	SwaggerTemplate:  docTemplate,
 	LeftDelim:        "{{",

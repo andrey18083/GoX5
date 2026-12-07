@@ -1,7 +1,7 @@
 {
     "swagger": "2.0",
     "info": {
-        "description": "Backend-сервис заказов с хранением данных в памяти.",
+        "description": "Backend-сервис заказов на PostgreSQL.",
         "title": "Order Service API",
         "contact": {},
         "version": "1.0"

@@ -5,9 +5,10 @@ HTTP - сервис управления заказами
 ## Структура проекта 
 
 - `cmd/api/main.go` - сборка и запуск сервера 
+- `migrations` - SQL-миграции (`up`/`down`) для таблиц `orders`, `order_items`, `order_status_history`
 - `internal/order` - модели, интерфейс и ошбки 
 - `internal/service` - валидация заказов, расчёт итоговой стоимости, проверка переходов между статусами и история
-- `internal/repository/memory` - потокобезопасное хранилище  
+- `internal/repository/postgres` - SQL-репозиторий на `database/sql` + `pgx/v5`
 - `internal/handler` - маршруты, обработчики, восстановление после паники 
 - `docs` - сгенерированная специфика
 
@@ -36,11 +37,29 @@ HTTP - сервис управления заказами
 }
 ```
 
-## Запуск
+## Запуск через Docker Compose 
 
-Версия GO: 1.22 и выше 
+Версия GO: 1.25 и выше 
 
 ```bash
+cp .env.example .env
+docker compose up --build -d
+```
+
+Сервис будет доступен на http://localhost:8080, Swagger UI — на http://localhost:8080/swagger/index.html.
+
+Остановка контейнеров:
+```bash
+docker compose down
+```
+
+## Локальный запуск с PostgreSQL в Docker
+
+Если нужно запускать приложение и тесты локально с хоста то выполняем следующее:
+
+```bash
+cd go-orders-current-control-starter
+docker compose up -d postgres
 go run ./cmd/api
 ```
 
@@ -57,9 +76,12 @@ curl -X POST http://localhost:8080/api/v1/orders \
 
 ## Проверки
 
+Для прогона всех тестов база должна быть запущена и выполнено следующее:
+
 ```bash
+docker compose up -d postgres
 go test -race ./...
-go test ./internal/service/... -cover
+go test ./internal/... -cover
 go vet ./...
 go build ./...
 ```

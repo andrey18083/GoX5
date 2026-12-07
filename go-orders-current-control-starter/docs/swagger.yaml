@@ -69,7 +69,7 @@ definitions:
     type: object
 info:
   contact: {}
-  description: Backend-сервис заказов с хранением данных в памяти.
+  description: Backend-сервис заказов на PostgreSQL.
   title: Order Service API
   version: "1.0"
 paths:
